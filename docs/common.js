@@ -122,7 +122,10 @@ const SH = (() => {
 
   function nav(active) {
     const links = [["index.html", "Painel"], ["atleta.html", "Atleta"], ["semanas.html", "Km por semana"], ["registros.html", "Registros"], ["conectar.html", "Participar"]];
-    document.getElementById("nav").innerHTML = links.map(([h, t]) =>
+    // No modo de dados extraídos não existe login com Strava: some o "Participar"
+    const ls = window.DATA_URL ? links.filter(([h]) => h !== "conectar.html") : links;
+    document.querySelectorAll('a[href="conectar.html"].btn').forEach((b) => { if (window.DATA_URL) b.hidden = true; });
+    document.getElementById("nav").innerHTML = ls.map(([h, t]) =>
       `<a href="${h}" ${h !== "conectar.html" ? "data-keep" : ""} ${h === active ? 'aria-current="page"' : ""}>${t}</a>`).join("");
   }
 
