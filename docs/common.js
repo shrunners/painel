@@ -1,0 +1,162 @@
+// Funções usadas pelas três páginas do painel.
+// Registro de corrida vindo da API: [data "AAAA-MM-DD", km, segundos, 5k, 10k, 21k, 42k]
+
+const SH = (() => {
+  const DAY = 864e5;
+  const iso = (d) => d.toISOString().slice(0, 10);
+  const parse = (s) => new Date(s + "T00:00:00Z");
+  const todayStr = () => { const n = new Date(); return iso(new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()))); };
+  const monday = (s) => { const d = parse(s); return iso(new Date(d - ((d.getUTCDay() + 6) % 7) * DAY)); };
+
+  // Número da semana ISO
+  function isoWeek(s) {
+    const d = parse(s);
+    const th = new Date(d.getTime() + (3 - ((d.getUTCDay() + 6) % 7)) * DAY); // quinta-feira da semana
+    const y = th.getUTCFullYear();
+    return { y, w: 1 + Math.floor((th - Date.UTC(y, 0, 1)) / DAY / 7) };
+  }
+
+  const fmt = {
+    km: (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+    h: (s) => { const m = Math.round(s / 60); return Math.floor(m / 60) + "h" + String(m % 60).padStart(2, "0"); },
+    t: (s) => { if (!s) return "—"; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+      return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); },
+    pace: (s) => { if (!s) return "—"; const r = Math.round(s); return Math.floor(r / 60) + ":" + String(r % 60).padStart(2, "0"); },
+    date: (s) => s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4),
+  };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  async function load() {
+    let url = "demo.json", demo = true;
+    if (window.DATA_URL) { url = window.DATA_URL + "?v=" + Date.now(); demo = false; }
+    else if (window.WORKER_URL && !window.WORKER_URL.includes("SEU-SUBDOMINIO")) { url = window.WORKER_URL + "/api/data"; demo = false; }
+    const r = await fetch(url);
+    const d = await r.json();
+    d.demo = demo;
+    return d;
+  }
+
+  // Opções de período: YTD, acumulado de cada ano, janelas móveis e todo o período
+  function periods(d) {
+    const today = todayStr();
+    const cy = +today.slice(0, 4);
+    const first = d.startYear + "-01-01";
+    const back = (months) => { // mesmo dia, N meses atrás (+1 dia), sem passar do início dos dados
+      const t = parse(today); const x = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - months, t.getUTCDate() + 1));
+      const s = iso(x); return s < first ? first : s;
+    };
+    const list = [{ key: "ytd", label: "YTD " + cy + " (até hoje)", start: cy + "-01-01", end: today }];
+    for (let y = cy; y >= d.startYear; y--) list.push({ key: String(y), label: "Acumulado " + y + (y === cy ? " (ano todo)" : ""), start: y + "-01-01", end: y + "-12-31" });
+    list.push({ key: "12m", label: "Últimos 12 meses", start: back(12), end: today });
+    list.push({ key: "24m", label: "Últimos 24 meses", start: back(24), end: today });
+    list.push({ key: "all", label: "Todo o período (desde " + d.startYear + ")", start: first, end: today });
+    list.forEach((p) => { if (p.start === first && (p.key === "12m" || p.key === "24m") && p.start !== back(0)) p.label += " · dados desde " + fmt.date(first).slice(0, 5) + "/" + d.startYear; });
+    return list;
+  }
+
+  function periodSelect(el, d, onChange) {
+    const ps = periods(d);
+    const want = new URLSearchParams(location.search).get("p");
+    el.innerHTML = ps.map((p) => `<option value="${p.key}">${p.label}</option>`).join("");
+    el.value = ps.some((p) => p.key === want) ? want : ps[0].key;
+    const get = () => ps.find((p) => p.key === el.value);
+    el.onchange = () => {
+      const u = new URL(location.href); u.searchParams.set("p", el.value); history.replaceState(null, "", u);
+      document.querySelectorAll("a[data-keep]").forEach((a) => { const t = new URL(a.href); t.searchParams.set("p", el.value); a.href = t; });
+      onChange(get());
+    };
+    document.querySelectorAll("a[data-keep]").forEach((a) => { const t = new URL(a.href); t.searchParams.set("p", el.value); a.href = t; });
+    return get();
+  }
+
+  // Semanas (segunda a domingo) que tocam o período, até hoje
+  function weeksOf(p) {
+    const end = p.end < todayStr() ? p.end : todayStr();
+    const out = [];
+    const multi = p.start.slice(0, 4) !== end.slice(0, 4);
+    for (let m = monday(p.start); m <= end; m = iso(new Date(parse(m).getTime() + 7 * DAY))) {
+      const sun = iso(new Date(parse(m).getTime() + 6 * DAY));
+      const { y, w } = isoWeek(m < p.start ? p.start : m);
+      out.push({ mon: m, sun, closed: sun < todayStr(),
+        label: multi ? "S" + String(w).padStart(2, "0") + "/" + String(y).slice(2) : "S" + String(out.length + 1).padStart(2, "0"),
+        title: fmt.date(m < p.start ? p.start : m) + " a " + fmt.date(sun > p.end ? p.end : sun) });
+    }
+    return out;
+  }
+
+  // Estatísticas de cada atleta no período
+  function stats(d, p) {
+    const weeks = weeksOf(p);
+    const idx = new Map(weeks.map((w, i) => [w.mon, i]));
+    const A = d.athletes.map((a) => {
+      const runs = a.r.filter((r) => r[0] >= p.start && r[0] <= p.end);
+      const wk = new Array(weeks.length).fill(0);
+      const best = [null, null, null, null], bestDate = [null, null, null, null];
+      let km = 0, sec = 0, longest = 0, halves = 0, fulls = 0;
+      for (const r of runs) {
+        const i = idx.get(monday(r[0]));
+        if (i !== undefined) wk[i] += r[1];
+        km += r[1]; sec += r[2]; longest = Math.max(longest, r[1]);
+        if (r[1] >= 21) halves++; if (r[1] >= 42) fulls++;
+        for (let k = 0; k < 4; k++) if (r[3 + k] && (!best[k] || r[3 + k] < best[k])) { best[k] = r[3 + k]; bestDate[k] = r[0]; }
+      }
+      return { name: a.n, runs, wk: wk.map((v) => Math.round(v * 100) / 100), km: Math.round(km * 100) / 100, sec, n: runs.length,
+        longest, halves, fulls, best, bestDate, pace: km ? sec / km : 0, active: wk.filter((v) => v > 0).length, firsts: 0 };
+    }).filter((a) => a.n > 0);
+    const leader = weeks.map((w, i) => {
+      if (!w.closed) return 0;
+      const m = Math.max(0, ...A.map((a) => a.wk[i]));
+      if (m > 0) A.filter((a) => a.wk[i] === m).forEach((a) => a.firsts++);
+      return m;
+    });
+    const closed = weeks.filter((w) => w.closed).length;
+    A.forEach((a) => {
+      a.avgWeek = weeks.length ? a.km / weeks.length : 0;
+      if (closed >= 26) {
+        const avg = (s, e) => a.wk.slice(s, e).reduce((x, y) => x + y, 0) / (e - s);
+        a.evo = avg(closed - 13, closed) - avg(0, 13);
+      }
+    });
+    return { A, weeks, leader, closed };
+  }
+
+  function nav(active) {
+    const links = [["index.html", "Painel"], ["atleta.html", "Atleta"], ["semanas.html", "Km por semana"], ["registros.html", "Registros"], ["conectar.html", "Participar"]];
+    document.getElementById("nav").innerHTML = links.map(([h, t]) =>
+      `<a href="${h}" ${h !== "conectar.html" ? "data-keep" : ""} ${h === active ? 'aria-current="page"' : ""}>${t}</a>`).join("");
+  }
+
+  function status(d) {
+    return (d.demo ? "Modo demonstração com dados fictícios. " : "") + d.athletes.length + (d.note ? " atletas" : " atletas conectados") +
+      (d.lastSync ? " · atualizado em " + new Date(d.lastSync).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "") +
+      (d.pendingMilestones ? " · marcas ainda sendo calculadas para " + d.pendingMilestones + " corridas" : "") +
+      (d.note ? " · " + d.note : "");
+  }
+
+  // Tabela ordenável: cols = [[título, valorParaOrdenar, formato, menorÉmelhor]]
+  function sortable(tbl, cols, rows, sortI = 2) {
+    let dir = -1;
+    function render() {
+      const c = cols[sortI];
+      const sorted = [...rows].sort((x, y) => {
+        let a = c[1](x), b = c[1](y);
+        if (a == null || a === 0) a = null; if (b == null || b === 0) b = null;
+        if (a === null && b === null) return 0; if (a === null) return 1; if (b === null) return -1;
+        const s = typeof a === "string" ? a.localeCompare(b) : a - b;
+        return c[3] ? -s * dir : s * dir;
+      });
+      tbl.tHead.innerHTML = "<tr>" + cols.map((c, i) => `<th data-i="${i}" ${i === sortI ? `aria-sort="${dir < 0 ? "descending" : "ascending"}"` : ""}>${c[0]}</th>`).join("") + "</tr>";
+      tbl.tBodies[0].innerHTML = sorted.map((r, n) => "<tr>" + cols.map((c, i) =>
+        `<td>${i === 0 ? n + 1 : c[2] ? c[2](c[1](r), r) : esc(c[1](r))}</td>`).join("") + "</tr>").join("") ||
+        `<tr><td colspan="${cols.length}" class="muted">Nenhuma corrida neste período.</td></tr>`;
+      tbl.tHead.querySelectorAll("th").forEach((th) => (th.onclick = () => {
+        const i = +th.dataset.i; if (!cols[i][1]) return;
+        if (i === sortI) dir = -dir; else { sortI = i; dir = -1; }
+        render();
+      }));
+    }
+    render();
+  }
+
+  return { load, periods, periodSelect, weeksOf, stats, nav, status, sortable, fmt, esc, todayStr };
+})();

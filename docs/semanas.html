@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Km por semana — SH Runners</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<div class="wrap" style="max-width:1400px">
+  <div class="kicker">SH RUNNERS</div>
+  <h1>Km por semana</h1>
+  <p class="sub" id="status">Carregando…</p>
+  <nav id="nav"></nav>
+  <div class="bar">
+    <label>Período <select id="periodo"></select></label>
+    <button class="btn ghost" id="csv" type="button">Baixar CSV</button>
+  </div>
+  <p class="sub">Semanas de segunda a domingo. Em laranja, o 1º lugar de cada semana fechada. Passe o mouse no título para ver as datas.</p>
+  <div class="tbl"><table class="grid" id="tabela"><thead></thead><tbody></tbody></table></div>
+  <footer><span>Só corridas de quem se conectou ao painel.</span><span>Powered by Strava</span></footer>
+</div>
+<script>
+const { fmt, esc } = SH;
+let D, current;
+
+function render(p) {
+  const { A, weeks, leader } = SH.stats(D, p);
+  A.sort((x, y) => y.km - x.km);
+  current = { A, weeks, p };
+  const t = document.getElementById('tabela');
+  t.tHead.innerHTML = '<tr><th>Atleta</th><th>Total</th>' + weeks.map((w) => `<th title="${w.title}">${w.label}</th>`).join('') + '</tr>';
+  t.tBodies[0].innerHTML = A.map((a) => `<tr><td>${esc(a.name)}</td><td>${fmt.km(a.km)}</td>` + a.wk.map((v, i) =>
+    `<td class="${!v ? 'z' : v === leader[i] && weeks[i].closed ? 'lead' : ''}" title="${weeks[i].title}">${v ? fmt.km(v) : '–'}</td>`).join('') + '</tr>').join('') ||
+    `<tr><td colspan="2" class="muted">Nenhuma corrida neste período.</td></tr>`;
+}
+
+document.getElementById('csv').onclick = () => {
+  const { A, weeks, p } = current;
+  const rows = [['Atleta', 'Total', ...weeks.map((w) => w.label + ' (' + w.title + ')')], ...A.map((a) => [a.name, a.km, ...a.wk])];
+  const csv = rows.map((r) => r.map((c) => typeof c === 'number' ? String(c).replace('.', ',') : '"' + String(c).replace(/"/g, '""') + '"').join(';')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = 'sh-runners-km-por-semana-' + p.key + '.csv';
+  a.click();
+};
+
+SH.nav('semanas.html');
+SH.load().then((d) => {
+  D = d;
+  document.getElementById('status').textContent = SH.status(d);
+  render(SH.periodSelect(document.getElementById('periodo'), d, render));
+}).catch((e) => { document.getElementById('status').textContent = 'Não foi possível carregar os dados agora.'; console.error(e); });
+</script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SH Runners — Painel do clube</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="kicker">SH RUNNERS</div>
+      <h1>Painel do clube</h1>
+      <p class="sub" id="status">Carregando…</p>
+    </div>
+    <a class="btn" href="conectar.html">Participar com meu Strava</a>
+  </div>
+  <nav id="nav"></nav>
+  <div class="bar"><label>Período <select id="periodo"></select></label></div>
+
+  <h2>Destaques</h2>
+  <div class="cards" id="destaques"></div>
+
+  <h2>Ranking</h2>
+  <p class="sub">Clique no título de uma coluna para ordenar.</p>
+  <div class="tbl"><table id="ranking"><thead></thead><tbody></tbody></table></div>
+
+  <h2>Marcas do período</h2>
+  <p class="sub">Melhor tempo de cada um em 5 km, 10 km, meia e maratona dentro de qualquer corrida do período, como o Strava calcula.</p>
+  <div class="cards" id="recordes"></div>
+  <div class="tbl" style="margin-top:14px"><table id="marcas"><thead></thead><tbody></tbody></table></div>
+
+  <h2>Evolução acumulada</h2>
+  <div class="bar"><label>Mostrar <select id="filtro"><option value="5">top 5</option><option value="10">top 10</option><option value="all">todos</option></select></label></div>
+  <div class="chart"><div style="position:relative;height:360px"><canvas id="grafico"></canvas></div></div>
+
+  <footer>
+    <span>Só aparece quem se conectou e aceitou participar. Só corridas; nunca mostramos rotas, mapas ou horários.</span>
+    <span>Powered by Strava</span>
+  </footer>
+</div>
+
+<script>
+const { fmt, esc } = SH;
+let D, chart;
+
+function render(p) {
+  const { A, closed } = SH.stats(D, p);
+
+  // Destaques
+  const top = (f, min) => [...A].filter((a) => f(a) != null && (!min || f(a) > 0)).sort((x, y) => f(y) - f(x))[0];
+  const cards = [];
+  const k = top((a) => a.km); if (k) cards.push(['Mais km', fmt.km(k.km) + ' km', k.name, k.n + ' corridas']);
+  const f = top((a) => a.firsts, 1); if (f) cards.push(['Mais vezes 1º da semana', f.firsts + 'x', f.name, 'em ' + closed + ' semanas fechadas']);
+  const c = top((a) => a.active); if (c) cards.push(['Mais constante', c.active + ' sem.', c.name, 'semanas com pelo menos 1 corrida']);
+  const l = top((a) => a.longest); if (l) cards.push(['Maior corrida', fmt.km(l.longest) + ' km', l.name, 'numa só atividade']);
+  const e = top((a) => a.evo); if (e && e.evo > 0) cards.push(['Maior evolução', '+' + fmt.km(e.evo), e.name, 'km/semana a mais: últimas 13 semanas x primeiras 13']);
+  document.getElementById('destaques').innerHTML = cards.map(([l, b, w, t]) =>
+    `<div class="card"><div class="lbl">${l}</div><div class="big">${b}</div><div class="who">${esc(w)}</div><div class="det">${t}</div></div>`).join('') ||
+    '<p class="muted">Nenhuma corrida neste período ainda.</p>';
+
+  // Ranking
+  SH.sortable(document.getElementById('ranking'), [
+    ['#', null], ['Atleta', (a) => a.name, (v) => `<a href="atleta.html?a=${encodeURIComponent(v)}&p=${document.getElementById('periodo').value}">${esc(v)}</a>`], ['Km', (a) => a.km, fmt.km], ['Corridas', (a) => a.n],
+    ['Semanas ativas', (a) => a.active], ['Média km/sem', (a) => a.avgWeek, fmt.km], ['Tempo', (a) => a.sec, fmt.h],
+    ['Pace médio', (a) => a.pace, fmt.pace, true], ['Maior corrida', (a) => a.longest, (v) => fmt.km(v) + ' km'],
+    ['Vezes em 1º', (a) => a.firsts, (v) => v || 0],
+  ], A);
+
+  // Marcas
+  const names = ['5 km', '10 km', 'Meia maratona', 'Maratona'];
+  document.getElementById('recordes').innerHTML = D.milestones === false
+    ? '<p class="muted">As marcas de 5 km, 10 km, meia e maratona ainda não foram carregadas nesta atualização. Por enquanto, a tabela mostra quantas corridas longas cada um fez.</p>'
+    : names.map((n, i) => {
+    const b = [...A].filter((a) => a.best[i]).sort((x, y) => x.best[i] - y.best[i])[0];
+    return `<div class="card"><div class="lbl">Mais rápido nos ${n}</div>` + (b
+      ? `<div class="big">${fmt.t(b.best[i])}</div><div class="who">${esc(b.name)}</div><div class="det">em ${fmt.date(b.bestDate[i])} · ${fmt.pace(b.best[i] / [5, 10, 21.0975, 42.195][i])}/km</div>`
+      : '<div class="big">—</div><div class="det">ninguém completou ainda</div>') + '</div>';
+  }).join('');
+  const mark = (i) => (v, a) => v ? fmt.t(v) + `<span class="muted"> · ${fmt.date(a.bestDate[i]).slice(0, 5)}</span>` : '—';
+  const longCols = [['Corridas de 21 km+', (a) => a.halves, (v) => v || 0], ['Corridas de 42 km+', (a) => a.fulls, (v) => v || 0],
+    ['Maior corrida', (a) => a.longest, (v) => fmt.km(v) + ' km']];
+  if (D.milestones === false) {
+    SH.sortable(document.getElementById('marcas'), [['#', null], ['Atleta', (a) => a.name], ...longCols], A.filter((a) => a.halves), 2);
+  } else {
+    SH.sortable(document.getElementById('marcas'), [
+      ['#', null], ['Atleta', (a) => a.name], ['5 km', (a) => a.best[0], mark(0), true], ['10 km', (a) => a.best[1], mark(1), true],
+      ['Meia (21 km)', (a) => a.best[2], mark(2), true], ['Maratona (42 km)', (a) => a.best[3], mark(3), true], ...longCols.slice(0, 2),
+    ], A.filter((a) => a.best.some((x) => x) || a.halves), 2);
+  }
+
+  drawChart(p);
+}
+
+function drawChart(p) {
+  if (!window.Chart) return;
+  const { A, weeks } = SH.stats(D, p);
+  const n = document.getElementById('filtro').value;
+  const list = [...A].sort((x, y) => y.km - x.km).slice(0, n === 'all' ? A.length : +n);
+  const pal = ['#E8590C', '#1F7A5C', '#2F6FD6', '#B8860B', '#B0389B', '#4E8A1E', '#C92A2A', '#0B7C99', '#6741D9', '#8C5A2B'];
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('grafico'), {
+    type: 'line',
+    data: { labels: weeks.map((w) => w.label), datasets: list.map((a, i) => {
+      let s = 0; return { label: a.name, data: a.wk.map((v) => (s += v, Math.round(s * 10) / 10)),
+        borderColor: pal[i % pal.length], backgroundColor: pal[i % pal.length], pointRadius: 0, borderWidth: 2, tension: .25 }; }) },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#3D4552', boxWidth: 12 } },
+        tooltip: { callbacks: { title: (c) => weeks[c[0].dataIndex].title, label: (c) => c.dataset.label + ': ' + fmt.km(c.parsed.y) + ' km' } } },
+      scales: { x: { ticks: { color: '#5E6775', maxTicksLimit: 12 }, grid: { color: '#E3E6EB' } },
+        y: { ticks: { color: '#5E6775' }, grid: { color: '#E3E6EB' }, title: { display: true, text: 'km acumulados', color: '#5E6775' } } } },
+  });
+}
+
+SH.nav('index.html');
+SH.load().then((d) => {
+  D = d;
+  document.getElementById('status').textContent = SH.status(d);
+  let p = SH.periodSelect(document.getElementById('periodo'), d, (np) => { p = np; render(p); });
+  document.getElementById('filtro').onchange = () => drawChart(p);
+  render(p);
+}).catch((e) => { document.getElementById('status').textContent = 'Não foi possível carregar os dados agora.'; console.error(e); });
+</script>
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atleta — SH Runners</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script src="stats.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">SH RUNNERS</div>
+  <h1 id="titulo">Atleta</h1>
+  <p class="sub" id="status">Carregando…</p>
+  <nav id="nav"></nav>
+  <div class="bar">
+    <label>Corredor <select id="atleta"></select></label>
+    <label>Período <select id="periodo"></select></label>
+  </div>
+
+  <div class="resumo" id="resumo"></div>
+  <div class="cards" id="cards"></div>
+
+  <h2>Km por semana</h2>
+  <p class="sub">Barras: km de cada semana. Linha cheia: média das últimas 4 semanas. Tracejado: tendência calculada por regressão linear, prolongada até o fim do ano, com a faixa de 95% de confiança.</p>
+  <div class="chart"><div style="position:relative;height:340px"><canvas id="gSemanas"></canvas></div></div>
+  <p class="nota" id="nSemanas"></p>
+
+  <h2>Km acumulados e projeção</h2>
+  <p class="sub">Total corrido até agora e onde deve chegar no fim do ano se a tendência continuar. A faixa mostra o intervalo provável (95%).</p>
+  <div class="chart"><div style="position:relative;height:300px"><canvas id="gAcum"></canvas></div></div>
+  <p class="nota" id="nAcum"></p>
+
+  <h2>Evolução do pace</h2>
+  <p class="sub">Cada ponto é uma corrida; pontos maiores são corridas mais longas. Quanto mais alto, mais rápido. A linha é a tendência com faixa de 95% de confiança.</p>
+  <div class="chart"><div style="position:relative;height:320px"><canvas id="gPace"></canvas></div></div>
+  <p class="nota" id="nPace"></p>
+
+  <h2>Pace por distância</h2>
+  <p class="sub">Pace médio em cada faixa de distância (tempo total ÷ km total), comparando o início com o momento atual.</p>
+  <div class="chart"><div style="position:relative;height:280px"><canvas id="gFaixa"></canvas></div></div>
+
+  <h2>Início × agora</h2>
+  <p class="sub">Primeiras 13 semanas do período contra as últimas 13 semanas fechadas. O teste t de Welch diz se a diferença é maior do que a variação normal entre semanas.</p>
+  <div class="tbl"><table id="comp"><thead><tr><th>Indicador</th><th>Início</th><th>Agora</th><th>Mudança</th><th>A diferença é real?</th></tr></thead><tbody></tbody></table></div>
+
+  <h2>Mês a mês</h2>
+  <div class="tbl"><table id="meses"><thead><tr><th>Mês</th><th>Km</th><th>Corridas</th><th>Tempo</th><th>Pace médio</th><th>Maior corrida</th></tr></thead><tbody></tbody></table></div>
+
+  <details class="metodo">
+    <summary>Como os números são calculados</summary>
+    <ul>
+      <li><b>Tendência de volume:</b> regressão linear dos km de cada semana fechada ao longo do período. A inclinação diz quantos km por semana a pessoa ganha (ou perde) a cada semana; mostramos isso por mês (× 4,35).</li>
+      <li><b>Projeção:</b> soma dos km já corridos com os km previstos pela tendência para os dias que faltam até 31/12. O intervalo de 95% considera a incerteza da tendência e a variação normal de uma semana para outra.</li>
+      <li><b>Pace:</b> regressão linear do pace de cada corrida (a partir de 1 km) contra a data. Atividades acima de 12:00/km contam nos km, mas ficam fora das análises de pace, porque costumam ser caminhadas. Mostramos a mudança em segundos por km a cada 30 dias.</li>
+      <li><b>R²:</b> quanto da variação a tendência explica (0 a 1). Em corrida, valores baixos são comuns, porque treinos leves e fortes se alternam.</li>
+      <li><b>p-valor:</b> chance de ver uma tendência desse tamanho se, na verdade, nada estivesse mudando. Abaixo de 0,05, tratamos a tendência como consistente.</li>
+      <li>Projeções supõem que o ritmo recente continue; férias, lesões e provas mudam tudo. Use como referência, não como meta.</li>
+    </ul>
+  </details>
+
+  <footer><span>Só corridas. Sem rotas, mapas ou horários.</span><span>Powered by Strava</span></footer>
+</div>
+
+<script>
+const { fmt, esc } = SH;
+const C = { acc: '#E8590C', accSoft: 'rgba(232,89,12,.22)', ink: '#111111', blue: '#2F6FD6', blueSoft: 'rgba(47,111,214,.15)', grid: '#E3E6EB', tick: '#5E6775', gray: '#9AA3AF' };
+const DAY = 864e5;
+let D, P, NAME, charts = {};
+
+function kill() { Object.values(charts).forEach((c) => c && c.destroy()); charts = {}; }
+const axes = (yTitle, yFmt, reverse) => ({
+  x: { ticks: { color: C.tick, maxTicksLimit: 12 }, grid: { color: C.grid } },
+  y: { reverse: !!reverse, ticks: { color: C.tick, callback: yFmt || undefined }, grid: { color: C.grid }, title: { display: !!yTitle, text: yTitle, color: C.tick } },
+});
+const sign = (v, d = 1) => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const signPace = (s) => (s > 0 ? '+' : s < 0 ? '−' : '') + fmt.pace(Math.abs(s)).replace(/^0:/, '0:');
+const pct = (a, b) => { if (!a) return '—'; const v = ((b - a) / a) * 100; return Math.abs(v) < 0.5 ? '0%' : sign(v, 0) + '%'; };
+
+function render() {
+  kill();
+  const today = SH.todayStr();
+  const { A, weeks } = SH.stats(D, P);
+  const me = A.find((a) => a.name === NAME);
+  document.getElementById('titulo').textContent = NAME;
+  const resumo = document.getElementById('resumo');
+  if (!me) {
+    resumo.innerHTML = '<p class="muted">Nenhuma corrida neste período.</p>';
+    ['cards', 'nSemanas', 'nAcum', 'nPace'].forEach((id) => (document.getElementById(id).innerHTML = ''));
+    document.querySelector('#comp tbody').innerHTML = ''; document.querySelector('#meses tbody').innerHTML = '';
+    return;
+  }
+
+  // ---------- Volume semanal: tendência e projeção ----------
+  const closedIdx = weeks.map((w, i) => (w.closed ? i : -1)).filter((i) => i >= 0);
+  const reg = closedIdx.length >= 6 && me.active >= 6 ? ST.ols(closedIdx, closedIdx.map((i) => me.wk[i])) : null;
+  const year = +P.end.slice(0, 4);
+  const yearEnd = year + '-12-31';
+  const projecting = reg && (P.key === 'ytd' || P.key === today.slice(0, 4)) && today < yearEnd;
+  // semanas futuras até 31/12 (para o gráfico e a projeção)
+  const fut = [];
+  if (projecting) {
+    const lastMon = new Date(weeks[weeks.length - 1].mon + 'T00:00:00Z').getTime();
+    for (let t = lastMon + 7 * DAY, i = weeks.length; new Date(t).toISOString().slice(0, 10) <= yearEnd; t += 7 * DAY, i++) {
+      const mon = new Date(t).toISOString().slice(0, 10);
+      const sun = new Date(t + 6 * DAY).toISOString().slice(0, 10);
+      const days = Math.min(7, Math.round((new Date(yearEnd + 'T00:00:00Z') - t) / DAY) + 1);
+      fut.push({ i, mon, label: 'S' + String(Math.ceil((i + 1))).padStart(2, '0') + '*', w: days / 7 });
+    }
+  }
+  // dias que faltam na semana atual
+  let forecast = null;
+  if (projecting) {
+    const cur = weeks[weeks.length - 1];
+    const left = Math.max(0, Math.round((new Date(cur.sun + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / DAY));
+    const pts = [[weeks.length - 1, Math.min(left, 7) / 7], ...fut.map((f) => [f.i, f.w])].filter((p) => p[1] > 0);
+    forecast = reg.sumForecast(pts); // [km, baixo, alto]
+  }
+
+  // ---------- Pace por corrida ----------
+  const start = new Date(P.start + 'T00:00:00Z').getTime();
+  // Para análises de pace, ficam de fora caminhadas (pace acima de 12:00/km); nos km elas contam.
+  const isRun = (r) => r[1] >= 1 && r[2] / r[1] <= 720;
+  const runs = me.runs.filter(isRun);
+  const px = runs.map((r) => (new Date(r[0] + 'T00:00:00Z') - start) / DAY);
+  const py = runs.map((r) => r[2] / r[1]);
+  const preg = runs.length >= 8 ? ST.ols(px, py) : null;
+
+  // ---------- Início x agora ----------
+  const n13 = Math.min(13, Math.floor(closedIdx.length / 2));
+  const first = closedIdx.slice(0, n13), last = closedIdx.slice(-n13);
+  const runsIn = (idx) => { const s = weeks[idx[0]]?.mon, e = weeks[idx[idx.length - 1]]?.sun; return me.runs.filter((r) => r[0] >= s && r[0] <= e); };
+  const rf = n13 >= 4 ? runsIn(first) : [], rl = n13 >= 4 ? runsIn(last) : [];
+
+  // ---------- Resumo em texto ----------
+  const parts = [];
+  if (forecast) {
+    const tot = me.km + forecast[0];
+    parts.push(`No ritmo atual, ${esc(NAME.split(' ')[0])} deve fechar ${year} com cerca de <b>${fmt.km(tot)} km</b> (faixa provável de ${fmt.km(me.km + forecast[1])} a ${fmt.km(me.km + forecast[2])} km).`);
+  } else {
+    parts.push(`${esc(NAME.split(' ')[0])} correu <b>${fmt.km(me.km)} km</b> em ${me.n} corridas neste período.`);
+  }
+  if (reg) {
+    const m = reg.b * 4.35;
+    parts.push(`O volume semanal está ${m > 0 ? 'subindo' : 'caindo'} cerca de <b>${sign(Math.abs(m) < 0.05 ? 0 : m)} km/semana a cada mês</b> (${ST.evidence(reg.p)}).`);
+  }
+  if (preg) {
+    const m = preg.b * 30;
+    parts.push(`O pace médio ${m < 0 ? 'melhora' : 'piora'} cerca de <b>${Math.abs(Math.round(m))} s/km por mês</b> (${ST.evidence(preg.p)}).`);
+  }
+  resumo.innerHTML = '<p>' + parts.join(' ') + '</p>';
+
+  // ---------- Cards ----------
+  const recentPace = rl.length ? rl.reduce((s, r) => s + r[2], 0) / rl.reduce((s, r) => s + r[1], 0) : me.pace;
+  const cards = [
+    ['Km no período', fmt.km(me.km), me.n + ' corridas em ' + me.active + ' semanas'],
+    ['Média por semana', fmt.km(me.avgWeek) + ' km', n13 >= 4 ? 'últimas ' + n13 + ' semanas: ' + fmt.km(last.reduce((s, i) => s + me.wk[i], 0) / n13) + ' km' : ''],
+    ['Pace médio', fmt.pace(me.pace) + '/km', n13 >= 4 ? 'últimas ' + n13 + ' semanas: ' + fmt.pace(recentPace) + '/km' : ''],
+    ['Maior corrida', fmt.km(me.longest) + ' km', me.halves ? me.halves + ' corridas de 21 km ou mais' : ''],
+  ];
+  if (forecast) cards.unshift(['Projeção até 31/12', fmt.km(me.km + forecast[0]) + ' km', 'entre ' + fmt.km(me.km + forecast[1]) + ' e ' + fmt.km(me.km + forecast[2]) + ' km']);
+  document.getElementById('cards').innerHTML = cards.map(([l, b, d]) =>
+    `<div class="card"><div class="lbl">${l}</div><div class="big">${b}</div><div class="det">${d}</div></div>`).join('');
+
+  if (!window.Chart) return;
+
+  // ---------- Gráfico: km por semana ----------
+  const labels = weeks.map((w) => w.label).concat(fut.map((f) => f.label));
+  const titles = weeks.map((w) => w.title).concat(fut.map((f) => 'previsão: semana de ' + fmt.date(f.mon)));
+  const N = labels.length;
+  const ma = ST.movingAvg(me.wk, 4);
+  const trend = reg ? labels.map((_, i) => Math.max(0, reg.predict(i))) : [];
+  const lo = reg ? labels.map((_, i) => Math.max(0, reg.band(i)[0])) : [], hi = reg ? labels.map((_, i) => Math.max(0, reg.band(i)[1])) : [];
+  charts.s = new Chart(document.getElementById('gSemanas'), {
+    data: { labels, datasets: [
+      { type: 'bar', label: 'Km na semana', data: me.wk.concat(fut.map(() => null)), backgroundColor: weeks.map((w) => (w.closed ? C.acc : C.accSoft)).concat(fut.map(() => C.accSoft)), borderRadius: 3, order: 3 },
+      { type: 'line', label: 'Média de 4 semanas', data: ma.concat(fut.map(() => null)), borderColor: C.ink, borderWidth: 2, pointRadius: 0, tension: .3, order: 1 },
+      ...(reg ? [
+        { type: 'line', label: 'Tendência', data: trend, borderColor: C.blue, borderDash: [6, 4], borderWidth: 2, pointRadius: 0, order: 0 },
+        { type: 'line', label: '_lo', data: lo, borderWidth: 0, pointRadius: 0, fill: false, order: 2 },
+        { type: 'line', label: '_hi', data: hi, borderWidth: 0, pointRadius: 0, backgroundColor: C.blueSoft, fill: '-1', order: 2 },
+      ] : []),
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#3D4552', boxWidth: 12, filter: (i) => !i.text.startsWith('_') } },
+        tooltip: { filter: (i) => !i.dataset.label.startsWith('_') && i.parsed.y != null,
+          callbacks: { title: (c) => titles[c[0].dataIndex], label: (c) => c.dataset.label + ': ' + fmt.km(c.parsed.y) + ' km' } } },
+      scales: axes('km') },
+  });
+  document.getElementById('nSemanas').innerHTML = reg
+    ? `Tendência: ${sign(reg.b, 2)} km/semana a cada semana (IC 95%: ${sign(reg.ciB[0], 2)} a ${sign(reg.ciB[1], 2)}) · R² = ${reg.r2.toFixed(2).replace('.', ',')} · ${ST.fmtP(reg.p)} → ${ST.evidence(reg.p)}.`
+    : 'São necessárias pelo menos 6 semanas com corrida para calcular a tendência.';
+
+  // ---------- Gráfico: acumulado ----------
+  let s = 0; const cum = me.wk.map((v) => (s += v, Math.round(s * 10) / 10));
+  const projMid = [], projLo = [], projHi = [];
+  if (forecast) {
+    const cw = weeks.length - 1, curLeft = (() => { const l = Math.round((new Date(weeks[cw].sun + 'T00:00:00Z') - new Date(today + 'T00:00:00Z')) / DAY); return Math.max(0, Math.min(l, 7)) / 7; })();
+    for (let i = 0; i < N; i++) {
+      if (i < cw) { projMid.push(null); projLo.push(null); projHi.push(null); continue; }
+      const pts = [[cw, curLeft]]; for (const f of fut) if (f.i <= i) pts.push([f.i, f.w]);
+      const fc = i === cw ? [0, 0, 0] : reg.sumForecast(pts.filter((p) => p[1] > 0));
+      const base = me.km + (i === cw ? 0 : 0);
+      projMid.push(base + fc[0]); projLo.push(base + fc[1]); projHi.push(base + fc[2]);
+    }
+  }
+  charts.a = new Chart(document.getElementById('gAcum'), {
+    type: 'line',
+    data: { labels, datasets: [
+      { label: 'Km acumulados', data: cum.concat(fut.map(() => null)), borderColor: C.acc, backgroundColor: C.acc, borderWidth: 3, pointRadius: 0 },
+      ...(forecast ? [
+        { label: 'Projeção', data: projMid, borderColor: C.blue, borderDash: [6, 4], borderWidth: 2, pointRadius: 0 },
+        { label: '_lo', data: projLo, borderWidth: 0, pointRadius: 0 },
+        { label: '_hi', data: projHi, borderWidth: 0, pointRadius: 0, backgroundColor: C.blueSoft, fill: '-1' },
+      ] : []),
+    ] },
+    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#3D4552', boxWidth: 12, filter: (i) => !i.text.startsWith('_') } },
+        tooltip: { filter: (i) => !i.dataset.label.startsWith('_') && i.parsed.y != null,
+          callbacks: { title: (c) => titles[c[0].dataIndex], label: (c) => c.dataset.label + ': ' + fmt.km(c.parsed.y) + ' km' } } },
+      scales: axes('km') },
+  });
+  document.getElementById('nAcum').innerHTML = forecast
+    ? `Faltam cerca de ${fmt.km(forecast[0])} km previstos até 31/12 (entre ${fmt.km(forecast[1])} e ${fmt.km(forecast[2])} km).`
+    : (!reg ? 'Sem dados suficientes para projetar.' : 'Período encerrado: não há projeção.');
+
+  // ---------- Gráfico: pace ----------
+  const dLabel = (d) => fmt.date(new Date(start + d * DAY).toISOString().slice(0, 10)).slice(0, 5);
+  const xmax = (new Date((projecting ? yearEnd : P.end) + 'T00:00:00Z') - start) / DAY;
+  const xs = preg ? Array.from({ length: 41 }, (_, i) => (xmax * i) / 40) : [];
+  charts.p = new Chart(document.getElementById('gPace'), {
+    type: 'scatter',
+    data: { datasets: [
+      { label: 'Corridas', data: runs.map((r, i) => ({ x: px[i], y: py[i], km: r[1], d: r[0] })), backgroundColor: 'rgba(232,89,12,.55)', pointRadius: runs.map((r) => Math.min(9, 2 + r[1] / 4)) },
+      ...(preg ? [
+        { type: 'line', label: 'Tendência', data: xs.map((x) => ({ x, y: preg.predict(x) })), borderColor: C.blue, borderDash: [6, 4], borderWidth: 2, pointRadius: 0 },
+        { type: 'line', label: '_lo', data: xs.map((x) => ({ x, y: preg.band(x)[0] })), borderWidth: 0, pointRadius: 0 },
+        { type: 'line', label: '_hi', data: xs.map((x) => ({ x, y: preg.band(x)[1] })), borderWidth: 0, pointRadius: 0, backgroundColor: C.blueSoft, fill: '-1' },
+      ] : []),
+    ] },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#3D4552', boxWidth: 12, filter: (i) => !i.text.startsWith('_') } },
+        tooltip: { filter: (i) => i.datasetIndex === 0, callbacks: { label: (c) => fmt.date(c.raw.d) + ' · ' + fmt.km(c.raw.km) + ' km · ' + fmt.pace(c.raw.y) + '/km' } } },
+      scales: { x: { type: 'linear', min: 0, max: xmax, ticks: { color: C.tick, callback: dLabel, maxTicksLimit: 12 }, grid: { color: C.grid } },
+        y: { reverse: true, ticks: { color: C.tick, stepSize: 30, callback: (v) => fmt.pace(v) }, grid: { color: C.grid }, title: { display: true, text: 'pace (min/km)', color: C.tick } } } },
+  });
+  document.getElementById('nPace').innerHTML = preg
+    ? `Tendência: ${signPace(preg.b * 30)} por km a cada 30 dias (IC 95%: ${signPace(preg.ciB[0] * 30)} a ${signPace(preg.ciB[1] * 30)}) · R² = ${preg.r2.toFixed(2).replace('.', ',')} · ${ST.fmtP(preg.p)} → ${ST.evidence(preg.p)}. Pace estimado em ${fmt.date(projecting ? yearEnd : P.end)}: ${fmt.pace(preg.predict(xmax))}/km.`
+    : 'São necessárias pelo menos 8 corridas para calcular a tendência do pace.';
+
+  // ---------- Gráfico: pace por distância ----------
+  const bins = [['até 5 km', 0, 5], ['5–10 km', 5, 10], ['10–15 km', 10, 15], ['15–21 km', 15, 21], ['21 km+', 21, 1e9]];
+  const binPace = (rs) => bins.map(([, a, b]) => { const x = rs.filter((r) => isRun(r) && r[1] >= a && r[1] < b); const km = x.reduce((s, r) => s + r[1], 0); return km ? x.reduce((s, r) => s + r[2], 0) / km : null; });
+  const binCount = (rs) => bins.map(([, a, b]) => rs.filter((r) => isRun(r) && r[1] >= a && r[1] < b).length);
+  const two = rf.length >= 3 && rl.length >= 3;
+  const sets = two
+    ? [['Início', rf, '#9AA3AF'], ['Agora', rl, C.acc]]
+    : [['Período', me.runs, C.acc]];
+  charts.f = new Chart(document.getElementById('gFaixa'), {
+    type: 'bar',
+    data: { labels: bins.map((b) => b[0]), datasets: sets.map(([l, rs, c]) => ({ label: l, data: binPace(rs), counts: binCount(rs), backgroundColor: c, borderRadius: 3 })) },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { labels: { color: '#3D4552', boxWidth: 12 } },
+        tooltip: { callbacks: { label: (c) => c.dataset.label + ': ' + fmt.pace(c.parsed.y) + '/km (' + c.dataset.counts[c.dataIndex] + ' corridas)' } } },
+      scales: { x: { ticks: { color: C.tick }, grid: { display: false } },
+        y: { min: Math.max(0, Math.floor((Math.min(...sets.flatMap(([, rs]) => binPace(rs)).filter((v) => v)) - 45) / 30) * 30),
+          ticks: { color: C.tick, stepSize: 30, callback: (v) => fmt.pace(v) }, grid: { color: C.grid }, title: { display: true, text: 'pace (min/km), barra menor = mais rápido', color: C.tick } } } },
+  });
+
+  // ---------- Tabela início x agora ----------
+  const tb = document.querySelector('#comp tbody');
+  if (n13 >= 4) {
+    const kmF = first.map((i) => me.wk[i]), kmL = last.map((i) => me.wk[i]);
+    const tKm = ST.welch(kmF, kmL);
+    const pF = rf.filter(isRun).map((r) => r[2] / r[1]), pL = rl.filter(isRun).map((r) => r[2] / r[1]);
+    const tP = ST.welch(pF, pL);
+    const paceOf = (rs) => { rs = rs.filter(isRun); return rs.length ? rs.reduce((s, r) => s + r[2], 0) / rs.reduce((s, r) => s + r[1], 0) : 0; };
+    const verdict = (t, betterUp) => !t ? '<span class="muted">poucos dados</span>' :
+      (t.p < 0.05 ? (betterUp ? (t.diff > 0 ? 'Sim, melhorou' : 'Sim, piorou') : (t.diff < 0 ? 'Sim, melhorou' : 'Sim, piorou')) : 'Ainda não dá para dizer') + ` <span class="muted">(${ST.fmtP(t.p)})</span>`;
+    const lf = Math.max(0, ...rf.map((r) => r[1])), ll = Math.max(0, ...rl.map((r) => r[1]));
+    tb.innerHTML = [
+      ['Km por semana', fmt.km(ST.mean(kmF)), fmt.km(ST.mean(kmL)), pct(ST.mean(kmF), ST.mean(kmL)), verdict(tKm, true)],
+      ['Corridas por semana', (rf.length / n13).toFixed(1).replace('.', ','), (rl.length / n13).toFixed(1).replace('.', ','), pct(rf.length, rl.length), ''],
+      ['Pace médio (sem caminhadas)', paceOf(rf) ? fmt.pace(paceOf(rf)) : '—', paceOf(rl) ? fmt.pace(paceOf(rl)) : '—', paceOf(rf) && paceOf(rl) ? signPace(paceOf(rl) - paceOf(rf)) + '/km' : '—', verdict(tP, false)],
+      ['Maior corrida', fmt.km(lf) + ' km', fmt.km(ll) + ' km', pct(lf, ll), ''],
+    ].map((r) => '<tr>' + r.map((c) => `<td>${c}</td>`).join('') + '</tr>').join('');
+  } else {
+    tb.innerHTML = '<tr><td colspan="5" class="muted">São necessárias pelo menos 8 semanas fechadas no período.</td></tr>';
+  }
+
+  // ---------- Tabela mensal ----------
+  const months = {};
+  for (const r of me.runs) { const k = r[0].slice(0, 7); (months[k] = months[k] || []).push(r); }
+  const mn = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+  document.querySelector('#meses tbody').innerHTML = Object.keys(months).sort().map((k) => {
+    const rs = months[k], km = rs.reduce((s, r) => s + r[1], 0), sec = rs.reduce((s, r) => s + r[2], 0);
+    return `<tr><td>${mn[+k.slice(5) - 1]}/${k.slice(2, 4)}</td><td>${fmt.km(km)}</td><td>${rs.length}</td><td>${fmt.h(sec)}</td><td>${fmt.pace(sec / km)}</td><td>${fmt.km(Math.max(...rs.map((r) => r[1])))} km</td></tr>`;
+  }).join('');
+}
+
+SH.nav('atleta.html');
+SH.load().then((d) => {
+  D = d;
+  document.getElementById('status').textContent = SH.status(d);
+  const names = d.athletes.filter((a) => a.r.length).map((a) => a.n).sort((x, y) => x.localeCompare(y));
+  const sel = document.getElementById('atleta');
+  sel.innerHTML = names.map((n) => `<option>${esc(n)}</option>`).join('');
+  const want = new URLSearchParams(location.search).get('a');
+  const top = [...d.athletes].sort((x, y) => y.r.length - x.r.length)[0];
+  NAME = names.includes(want) ? want : top ? top.n : names[0];
+  sel.value = NAME;
+  sel.onchange = () => { NAME = sel.value; const u = new URL(location.href); u.searchParams.set('a', NAME); history.replaceState(null, '', u); render(); };
+  P = SH.periodSelect(document.getElementById('periodo'), d, (p) => { P = p; render(); });
+  render();
+}).catch((e) => { document.getElementById('status').textContent = 'Não foi possível carregar os dados agora.'; console.error(e); });
+</script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registros — SH Runners</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="config.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">SH RUNNERS</div>
+  <h1>Registros de corridas</h1>
+  <p class="sub" id="status">Carregando…</p>
+  <nav id="nav"></nav>
+  <div class="bar">
+    <label>Período <select id="periodo"></select></label>
+    <label>Atleta <select id="atleta"><option value="">Todos</option></select></label>
+    <label>Distância <select id="dist">
+      <option value="0">Todas</option><option value="5">5 km ou mais</option><option value="10">10 km ou mais</option>
+      <option value="21">21 km ou mais</option><option value="42">42 km ou mais</option></select></label>
+  </div>
+  <p class="sub" id="resumo"></p>
+  <div class="tbl"><table id="log"><thead><tr><th>Data</th><th>Atleta</th><th>Km</th><th>Tempo</th><th>Pace</th><th>Melhor 5 km</th><th>Melhor 10 km</th><th>Melhor 21 km</th><th>Melhor 42 km</th></tr></thead><tbody></tbody></table></div>
+  <div class="more"><button class="btn ghost" id="mais" type="button" hidden>Mostrar mais</button></div>
+  <footer><span>Data, distância, tempo e marcas de cada corrida. Sem rotas, mapas ou horários.</span><span>Powered by Strava</span></footer>
+</div>
+<script>
+const { fmt, esc } = SH;
+let D, P, shown = 100;
+
+function rows() {
+  const who = document.getElementById('atleta').value;
+  const min = +document.getElementById('dist').value;
+  const out = [];
+  for (const a of D.athletes) {
+    if (who && a.n !== who) continue;
+    for (const r of a.r) if (r[0] >= P.start && r[0] <= P.end && r[1] >= min) out.push({ a: a.n, r });
+  }
+  return out.sort((x, y) => (x.r[0] < y.r[0] ? 1 : x.r[0] > y.r[0] ? -1 : y.r[1] - x.r[1]));
+}
+
+function render() {
+  const all = rows();
+  const km = all.reduce((s, x) => s + x.r[1], 0);
+  document.getElementById('resumo').textContent = all.length + ' corridas · ' + fmt.km(km) + ' km';
+  document.getElementById('log').tBodies[0].innerHTML = all.slice(0, shown).map(({ a, r }) =>
+    `<tr><td>${fmt.date(r[0])}</td><td>${esc(a)}</td><td>${fmt.km(r[1])}</td><td>${fmt.t(r[2])}</td><td>${fmt.pace(r[2] / r[1])}</td>` +
+    [3, 4, 5, 6].map((i) => `<td>${r[i] ? fmt.t(r[i]) : '<span class="muted">–</span>'}</td>`).join('') + '</tr>').join('') ||
+    '<tr><td colspan="9" class="muted">Nenhuma corrida com esses filtros.</td></tr>';
+  document.getElementById('mais').hidden = all.length <= shown;
+}
+
+document.getElementById('mais').onclick = () => { shown += 100; render(); };
+['atleta', 'dist'].forEach((id) => document.getElementById(id).onchange = () => { shown = 100; render(); });
+
+SH.nav('registros.html');
+SH.load().then((d) => {
+  D = d;
+  document.getElementById('status').textContent = SH.status(d);
+  document.getElementById('atleta').innerHTML += [...d.athletes].map((a) => a.n).sort((x, y) => x.localeCompare(y))
+    .map((n) => `<option>${esc(n)}</option>`).join('');
+  P = SH.periodSelect(document.getElementById('periodo'), d, (p) => { P = p; shown = 100; render(); });
+  render();
+}).catch((e) => { document.getElementById('status').textContent = 'Não foi possível carregar os dados agora.'; console.error(e); });
+</script>
+</body>
+</html>

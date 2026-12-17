@@ -1,0 +1,21 @@
+name = "sh-runners-painel"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+# Roda a cada 15 minutos: relê a lista de cada atleta a cada 6 h e busca as marcas aos poucos
+[triggers]
+crons = ["*/15 * * * *"]
+
+[vars]
+STRAVA_CLIENT_ID = "COLOQUE_AQUI_O_CLIENT_ID"
+PAGES_URL = "https://SEU-USUARIO.github.io/sh-runners-painel"
+START_YEAR = "2026"
+
+# Crie com: npx wrangler kv namespace create DB  (e cole o id abaixo)
+[[kv_namespaces]]
+binding = "DB"
+id = "COLOQUE_AQUI_O_ID_DO_KV"
+
+# Segredos (não ficam no repositório):
+#   npx wrangler secret put STRAVA_CLIENT_SECRET
+#   npx wrangler secret put ADMIN_KEY
