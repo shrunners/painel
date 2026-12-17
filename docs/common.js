@@ -120,7 +120,18 @@ const SH = (() => {
     return { A, weeks, leader, closed };
   }
 
+  // Cabeçalho com o logo do clube ao fundo: junta tudo que vem antes do menu num bloco só
+  function hero() {
+    const navEl = document.getElementById("nav");
+    if (!navEl || document.querySelector(".hero")) return;
+    const wrap = navEl.parentElement, box = document.createElement("header");
+    box.className = "hero";
+    while (wrap.firstElementChild && wrap.firstElementChild !== navEl) box.appendChild(wrap.firstElementChild);
+    wrap.insertBefore(box, navEl);
+  }
+
   function nav(active) {
+    hero();
     const links = [["index.html", "Painel"], ["atleta.html", "Atleta"], ["semanas.html", "Km por semana"], ["registros.html", "Registros"], ["conectar.html", "Participar"]];
     // No modo de dados extraídos não existe login com Strava: some o "Participar"
     const ls = window.DATA_URL ? links.filter(([h]) => h !== "conectar.html") : links;
