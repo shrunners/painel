@@ -52,3 +52,4 @@ nav a[aria-current]{color:var(--txt);border-color:var(--acc)}
 .metodo li{margin:8px 0;color:var(--mut);font-size:14px}
 td a{color:var(--txt);text-decoration:none;border-bottom:1px dotted var(--dim)}
 td a:hover{color:var(--acc)}
+[hidden]{display:none!important}
