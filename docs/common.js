@@ -130,8 +130,27 @@ const SH = (() => {
     wrap.insertBefore(box, navEl);
   }
 
+  const LOGO = "https://dgalywyr863hv.cloudfront.net/pictures/clubs/1890271/42501795/1/large.jpg";
+  function topbar() {
+    if (document.querySelector(".topbar")) return;
+    const bar = document.createElement("div");
+    bar.className = "topbar";
+    bar.innerHTML = `<div class="topbar-in"><a href="index.html" data-keep><img src="${LOGO}" alt="Logo SH Runners"><span>AD Santa Helena - SH Runners</span></a></div>`;
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  function credit() {
+    const f = document.querySelector("footer");
+    if (!f || f.querySelector(".credit")) return;
+    const c = document.createElement("div");
+    c.className = "credit";
+    c.textContent = "Site feito por Andre Munhos";
+    f.appendChild(c);
+  }
+
   function nav(active) {
+    topbar();
     hero();
+    credit();
     const links = [["index.html", "Painel"], ["atleta.html", "Atleta"], ["semanas.html", "Km por semana"], ["registros.html", "Registros"], ["conectar.html", "Participar"]];
     // No modo de dados extraídos não existe login com Strava: some o "Participar"
     const ls = window.DATA_URL ? links.filter(([h]) => h !== "conectar.html") : links;
