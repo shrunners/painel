@@ -10,6 +10,11 @@ de GPS); caminhadas entram.
 import json, sys, datetime as dt
 from pathlib import Path
 
+# Corridas descartadas à mão (erros de GPS confirmados): (nome, data, km aproximado)
+EXCLUIR = [("Luiz Antonio de Oliveira", "2026-02-07", 50.95)]
+def excluida(n, d, km):
+    return any(n == a and d == b and abs(km - c) < 0.1 for a, b, c in EXCLUIR)
+
 root = Path(__file__).resolve().parent.parent
 data_p = root / "docs" / "data.json"
 col = json.load(open(sys.argv[1]))
@@ -19,7 +24,7 @@ by_name = {a["n"]: a for a in data["athletes"]}
 changed = 0
 for a in col["athletes"]:
     runs = [[d, round(km, 2), int(s), None, None, None, None]
-            for d, km, s in a["r"] if lo <= d <= hi and km > 0 and s / km >= 170]
+            for d, km, s in a["r"] if lo <= d <= hi and km > 0 and s / km >= 170 and not excluida(a["n"], d, km)]
     cur = by_name.get(a["n"])
     if cur is None:
         if not runs:
