@@ -123,7 +123,7 @@ const SH = (() => {
   // Cabeçalho com o logo do clube ao fundo: junta tudo que vem antes do menu num bloco só
   function hero() {
     const navEl = document.getElementById("nav");
-    if (!navEl || document.querySelector(".hero")) return;
+    if (!navEl || document.querySelector(".hero") || !navEl.previousElementSibling) return;
     const wrap = navEl.parentElement, box = document.createElement("header");
     box.className = "hero";
     while (wrap.firstElementChild && wrap.firstElementChild !== navEl) box.appendChild(wrap.firstElementChild);
@@ -160,7 +160,7 @@ const SH = (() => {
     topbar();
     hero();
     credit();
-    const links = [["index.html", "Painel"], ["atleta.html", "Atleta"], ["semanas.html", "Km por semana"], ["registros.html", "Registros"], ["conectar.html", "Participar"]];
+    const links = [["index.html", "Início"], ["painel.html", "Painel"], ["atleta.html", "Atleta"], ["semanas.html", "Km por semana"], ["registros.html", "Registros"], ["conectar.html", "Participar"]];
     // No modo de dados extraídos não existe login com Strava: some o "Participar"
     const ls = window.DATA_URL ? links.filter(([h]) => h !== "conectar.html") : links;
     document.querySelectorAll('a[href="conectar.html"].btn').forEach((b) => { if (window.DATA_URL) b.hidden = true; });

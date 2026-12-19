@@ -3,42 +3,159 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SH Runners — Painel do clube</title>
+<title>SH Runners — AD Santa Helena</title>
+<meta name="description" content="Portal do SH Runners, o grupo de corrida da AD Santa Helena: km do clube, ranking da semana, recordes e a evolução de cada atleta.">
+<link rel="icon" href="https://dgalywyr863hv.cloudfront.net/pictures/clubs/1890271/42501795/1/large.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
+<link rel="stylesheet" href="style.css?v=9">
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  .home-hero{position:relative;overflow:hidden;border-radius:28px;background:#111;color:#fff;padding:56px 48px 48px;margin:4px 0 22px;isolation:isolate}
+  .home-hero::before{content:"";position:absolute;inset:0;z-index:-1;
+    background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(232,89,12,.10) 46px 50px),
+               radial-gradient(circle at 85% 50%,rgba(232,89,12,.45),transparent 55%)}
+  .home-hero .in{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:center}
+  .home-hero .kick{font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:.2em;font-size:13px;color:#FF8A3D}
+  .home-hero h1{font-size:clamp(40px,7vw,78px);line-height:.95;margin:14px 0 16px;letter-spacing:-.02em}
+  .home-hero h1 em{font-style:normal;color:#FF8A3D}
+  .home-hero p{color:#D6D9DE;font-size:18px;max-width:520px;margin:0 0 26px}
+  .home-hero .ctas{display:flex;gap:10px;flex-wrap:wrap}
+  .home-hero .btn.ghost{color:#fff;border-color:rgba(255,255,255,.35)}
+  .logo-disc{justify-self:center;width:min(360px,100%);aspect-ratio:1;border-radius:50%;background:#fff url("https://dgalywyr863hv.cloudfront.net/pictures/clubs/1890271/42501795/1/large.jpg") center/88% no-repeat;
+    box-shadow:0 0 0 10px rgba(255,255,255,.08),0 0 0 22px rgba(232,89,12,.18),0 30px 60px rgba(0,0,0,.45)}
+  .ticker{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 8px}
+  .tick{background:var(--card);border-radius:18px;padding:18px 20px}
+  .tick .n{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:clamp(28px,4vw,42px);line-height:1.05}
+  .tick .n small{font-size:.5em;color:var(--dim);font-weight:500;margin-left:4px}
+  .tick .l{color:var(--dim);font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin-top:4px}
+  .earth{margin:10px 0 0;padding:14px 18px;border-radius:14px;background:linear-gradient(90deg,#FFF1E8,#fff);border:1px solid #FFD9C2;font-size:15px}
+  .earth b{color:var(--acc)}
+  .earth .track{height:8px;border-radius:99px;background:#FFE2D1;margin-top:10px;overflow:hidden}
+  .earth .track i{display:block;height:100%;width:0;background:var(--acc);border-radius:99px;transition:width 1.6s ease}
+  .two{display:grid;grid-template-columns:1.2fr 1fr;gap:16px}
+  .panel{background:var(--card);border-radius:20px;padding:20px 22px}
+  .panel h3{font-family:'Space Grotesk',sans-serif;margin:0 0 2px;font-size:19px}
+  .panel .sm{color:var(--dim);font-size:13px;margin:0 0 14px}
+  .podium{list-style:none;margin:0;padding:0}
+  .podium li{display:grid;grid-template-columns:34px 1fr auto;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+  .podium li:last-child{border-bottom:0}
+  .podium .pos{font-family:'Space Grotesk',sans-serif;font-weight:700;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--card2);font-size:14px}
+  .podium li:nth-child(1) .pos{background:#E8590C;color:#fff}
+  .podium li:nth-child(2) .pos{background:#111;color:#fff}
+  .podium li:nth-child(3) .pos{background:#5E6775;color:#fff}
+  .podium .nm a{color:var(--txt);text-decoration:none;font-weight:600}
+  .podium .nm a:hover{color:var(--acc)}
+  .podium .bar2{height:5px;background:var(--card2);border-radius:99px;margin-top:5px;overflow:hidden}
+  .podium .bar2 i{display:block;height:100%;background:var(--acc);border-radius:99px}
+  .podium .km{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px}
+  .champ{background:#111;color:#fff;border-radius:20px;padding:22px;position:relative;overflow:hidden}
+  .champ::after{content:"🏆";position:absolute;right:16px;top:8px;font-size:64px;opacity:.9}
+  .champ .lb{color:#FF8A3D;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+  .champ .who{font-family:'Space Grotesk',sans-serif;font-size:30px;font-weight:700;margin:8px 0 2px;max-width:80%}
+  .champ .num{font-family:'Space Grotesk',sans-serif;font-size:46px;font-weight:700;color:#FF8A3D;line-height:1}
+  .champ .det{color:#C8CCD3;font-size:14px;margin-top:8px}
+  .champ .rest{list-style:none;margin:18px 0 0;padding:14px 0 0;border-top:1px solid rgba(255,255,255,.15)}
+  .champ .rest li{display:flex;justify-content:space-between;padding:5px 0;color:#E4E6EA;font-size:15px}
+  .champ .rest li span:first-child b{color:#FF8A3D;margin-right:8px}
+  .records{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .rec{border:1px solid var(--line);border-radius:18px;padding:16px 18px;background:#fff}
+  .rec .ico{font-size:22px}
+  .rec .v{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:28px;color:var(--acc);margin-top:6px}
+  .rec .w{font-weight:600}
+  .rec .t{color:var(--dim);font-size:13px}
+  .feed{list-style:none;margin:0;padding:0}
+  .feed li{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .feed li:last-child{border-bottom:0}
+  .av{flex:none;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;font-size:14px}
+  .feed .tx{flex:1;min-width:0}
+  .feed .tx b a{color:var(--txt);text-decoration:none}.feed .tx b a:hover{color:var(--acc)}
+  .feed .tx b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .feed .tx span{color:var(--dim);font-size:13px}
+  .feed .k{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;text-align:right}
+  .feed .k small{display:block;font-family:Inter,sans-serif;font-weight:400;color:var(--dim);font-size:12px}
+  .explore{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .go{display:block;text-decoration:none;color:var(--txt);border-radius:18px;padding:20px;background:var(--card);transition:transform .15s,background .15s}
+  .go:hover{transform:translateY(-3px);background:#FFF1E8}
+  .go .e{font-size:26px}
+  .go b{display:block;font-family:'Space Grotesk',sans-serif;font-size:18px;margin:8px 0 4px}
+  .go span{color:var(--mut);font-size:14px}
+  .go .arr{color:var(--acc);font-weight:700;margin-top:10px;display:block}
+  @media (max-width:860px){
+    .home-hero{padding:36px 24px 30px}
+    .home-hero .in{grid-template-columns:1fr}
+    .logo-disc{width:200px;order:-1;justify-self:start}
+    .ticker{grid-template-columns:repeat(2,1fr)}
+    .two{grid-template-columns:1fr}
+    .explore{grid-template-columns:repeat(2,1fr)}
+    .records{grid-template-columns:repeat(2,1fr)}
+    .champ::after{font-size:40px;top:12px}
+    .champ .lb{max-width:75%}
+  }
+</style>
 </head>
 <body>
 <div class="wrap">
-  <div class="top">
-    <div>
-      <div class="kicker">SH RUNNERS</div>
-      <h1>Painel do clube</h1>
-      <p class="sub" id="status">Carregando…</p>
-    </div>
-    <a class="btn" href="conectar.html">Participar com meu Strava</a>
-  </div>
   <nav id="nav"></nav>
-  <div class="bar"><label>Período <select id="periodo"></select></label></div>
 
-  <h2>Destaques</h2>
-  <div class="cards" id="destaques"></div>
+  <section class="home-hero">
+    <div class="in">
+      <div>
+        <div class="kick">AD SANTA HELENA · CURITIBA</div>
+        <h1>Correr junto<br>leva <em>mais longe.</em></h1>
+        <p id="heroTxt">O SH Runners é o grupo de corrida da AD Santa Helena. Aqui você acompanha os km do clube, quem está puxando a semana e a evolução de cada um.</p>
+        <div class="ctas">
+          <a class="btn" href="painel.html">Ver o ranking</a>
+          <a class="btn ghost" href="atleta.html">Minha evolução</a>
+        </div>
+      </div>
+      <div class="logo-disc" role="img" aria-label="Logo SH Runners"></div>
+    </div>
+  </section>
 
-  <h2>Ranking</h2>
-  <p class="sub">Clique no título de uma coluna para ordenar.</p>
-  <div class="tbl"><table id="ranking"><thead></thead><tbody></tbody></table></div>
+  <div class="ticker" id="ticker"></div>
+  <div class="earth" id="earth"></div>
 
-  <h2>Marcas do período</h2>
-  <p class="sub">Melhor tempo de cada um em 5 km, 10 km, meia e maratona dentro de qualquer corrida do período, como o Strava calcula.</p>
-  <div class="cards" id="recordes"></div>
-  <div class="tbl" style="margin-top:14px"><table id="marcas"><thead></thead><tbody></tbody></table></div>
+  <h2>A semana</h2>
+  <div class="two">
+    <div class="panel">
+      <h3>Semana em andamento</h3>
+      <p class="sm" id="curTitle"></p>
+      <ol class="podium" id="curWeek"></ol>
+    </div>
+    <div class="champ" id="champ"></div>
+  </div>
 
-  <h2>Evolução acumulada</h2>
-  <div class="bar"><label>Mostrar <select id="filtro"><option value="5">top 5</option><option value="10">top 10</option><option value="all">todos</option></select></label></div>
-  <div class="chart"><div style="position:relative;height:360px"><canvas id="grafico"></canvas></div></div>
+  <h2>Km do clube por semana</h2>
+  <p class="sub" id="chartTxt"></p>
+  <div class="chart"><div style="position:relative;height:280px"><canvas id="clubChart"></canvas></div></div>
+
+  <h2 id="recTitle">Recordes do ano</h2>
+  <div class="records" id="records"></div>
+
+  <div class="two" style="margin-top:8px">
+    <div>
+      <h2>Últimas corridas</h2>
+      <div class="panel"><ul class="feed" id="feed"></ul></div>
+    </div>
+    <div>
+      <h2>Mais constantes</h2>
+      <div class="panel">
+        <p class="sm">Semanas seguidas com pelo menos uma corrida, contando até a semana passada.</p>
+        <ol class="podium" id="streaks"></ol>
+      </div>
+    </div>
+  </div>
+
+  <h2>Explore</h2>
+  <div class="explore">
+    <a class="go" href="painel.html"><span class="e">🏁</span><b>Ranking</b><span>Km, pace, tempo e vezes em 1º, com filtro de período.</span><span class="arr">Abrir →</span></a>
+    <a class="go" href="atleta.html"><span class="e">📈</span><b>Atleta</b><span>Tendência, projeção até o fim do ano e evolução do pace.</span><span class="arr">Abrir →</span></a>
+    <a class="go" href="semanas.html"><span class="e">🗓️</span><b>Km por semana</b><span>A tabela completa, semana a semana, de todo mundo.</span><span class="arr">Abrir →</span></a>
+    <a class="go" href="registros.html"><span class="e">📋</span><b>Registros</b><span>Todas as corridas, com filtro por atleta e distância.</span><span class="arr">Abrir →</span></a>
+  </div>
 
   <footer>
     <span>Membros do SH Runners que aceitaram aparecer no painel. Só corridas; nunca mostramos rotas, mapas ou horários.</span>
@@ -48,84 +165,119 @@
 
 <script>
 const { fmt, esc } = SH;
-let D, chart;
+const EARTH = 40075;
+const COLORS = ['#E8590C', '#111111', '#2F6FED', '#0F9D58', '#8E44AD', '#C0392B', '#00838F', '#6D4C41'];
+const color = (n) => COLORS[[...n].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COLORS.length];
+const initials = (n) => n.split(/\s+/).filter((w) => /^[A-Za-zÀ-ú]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+const link = (n) => `<a href="atleta.html?a=${encodeURIComponent(n)}">${esc(n)}</a>`;
+const ago = (s) => {
+  const d = Math.round((new Date(SH.todayStr()) - new Date(s)) / 864e5);
+  return d === 0 ? 'hoje' : d === 1 ? 'ontem' : d < 7 ? 'há ' + d + ' dias' : fmt.date(s).slice(0, 5);
+};
 
-function render(p) {
-  const { A, closed } = SH.stats(D, p);
+function countUp(el, to, dec, suffix) {
+  const t0 = performance.now(), dur = 1400;
+  const step = (t) => {
+    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.innerHTML = (to * e).toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + (suffix || '');
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
 
-  // Destaques
-  const top = (f, min) => [...A].filter((a) => f(a) != null && (!min || f(a) > 0)).sort((x, y) => f(y) - f(x))[0];
-  const cards = [];
-  const k = top((a) => a.km); if (k) cards.push(['Mais km', fmt.km(k.km) + ' km', k.name, k.n + ' corridas']);
-  const f = top((a) => a.firsts, 1); if (f) cards.push(['Mais vezes 1º da semana', f.firsts + 'x', f.name, 'em ' + closed + ' semanas fechadas']);
-  const c = top((a) => a.active); if (c) cards.push(['Mais constante', c.active + ' sem.', c.name, 'semanas com pelo menos 1 corrida']);
-  const l = top((a) => a.longest); if (l) cards.push(['Maior corrida', fmt.km(l.longest) + ' km', l.name, 'numa só atividade']);
-  const e = top((a) => a.evo); if (e && e.evo > 0) cards.push(['Maior evolução', '+' + fmt.km(e.evo), e.name, 'km/semana a mais: últimas 13 semanas x primeiras 13']);
-  document.getElementById('destaques').innerHTML = cards.map(([l, b, w, t]) =>
-    `<div class="card"><div class="lbl">${l}</div><div class="big">${b}</div><div class="who">${esc(w)}</div><div class="det">${t}</div></div>`).join('') ||
-    '<p class="muted">Nenhuma corrida neste período ainda.</p>';
+function podium(el, rows, val, max) {
+  el.innerHTML = rows.map((r, i) => `<li><span class="pos">${i + 1}</span>
+    <div class="nm">${link(r.name)}<div class="bar2"><i style="width:${max ? Math.max(4, val(r) / max * 100) : 0}%"></i></div></div>
+    <span class="km">${r.txt}</span></li>`).join('') || '<li><span></span><span class="muted">Ninguém correu ainda nesta semana. Bora?</span><span></span></li>';
+}
 
-  // Ranking
-  SH.sortable(document.getElementById('ranking'), [
-    ['#', null], ['Atleta', (a) => a.name, (v) => `<a href="atleta.html?a=${encodeURIComponent(v)}&p=${document.getElementById('periodo').value}">${esc(v)}</a>`], ['Km', (a) => a.km, fmt.km], ['Corridas', (a) => a.n],
-    ['Semanas ativas', (a) => a.active], ['Média km/sem', (a) => a.avgWeek, fmt.km], ['Tempo', (a) => a.sec, fmt.h],
-    ['Pace médio', (a) => a.pace, fmt.pace, true], ['Maior corrida', (a) => a.longest, (v) => fmt.km(v) + ' km'],
-    ['Vezes em 1º', (a) => a.firsts, (v) => v || 0],
-  ], A);
+(async () => {
+  SH.nav('index.html');
+  const D = await SH.load();
+  const P = SH.periods(D)[0];               // YTD do ano atual
+  const { A, weeks, leader } = SH.stats(D, P);
+  const year = P.start.slice(0, 4);
+  const runs = A.flatMap((a) => a.runs.map((r) => ({ name: a.name, d: r[0], km: r[1], s: r[2] })));
+  const totKm = runs.reduce((s, r) => s + r.km, 0), totS = runs.reduce((s, r) => s + r.s, 0);
 
-  // Marcas
-  const names = ['5 km', '10 km', 'Meia maratona', 'Maratona'];
-  document.getElementById('recordes').innerHTML = D.milestones === false
-    ? '<p class="muted">As marcas de 5 km, 10 km, meia e maratona ainda não foram carregadas nesta atualização. Por enquanto, a tabela mostra quantas corridas longas cada um fez.</p>'
-    : names.map((n, i) => {
-    const b = [...A].filter((a) => a.best[i]).sort((x, y) => x.best[i] - y.best[i])[0];
-    return `<div class="card"><div class="lbl">Mais rápido nos ${n}</div>` + (b
-      ? `<div class="big">${fmt.t(b.best[i])}</div><div class="who">${esc(b.name)}</div><div class="det">em ${fmt.date(b.bestDate[i])} · ${fmt.pace(b.best[i] / [5, 10, 21.0975, 42.195][i])}/km</div>`
-      : '<div class="big">—</div><div class="det">ninguém completou ainda</div>') + '</div>';
-  }).join('');
-  const mark = (i) => (v, a) => v ? fmt.t(v) + `<span class="muted"> · ${fmt.date(a.bestDate[i]).slice(0, 5)}</span>` : '—';
-  const longCols = [['Corridas de 21 km+', (a) => a.halves, (v) => v || 0], ['Corridas de 42 km+', (a) => a.fulls, (v) => v || 0],
-    ['Maior corrida', (a) => a.longest, (v) => fmt.km(v) + ' km']];
-  if (D.milestones === false) {
-    SH.sortable(document.getElementById('marcas'), [['#', null], ['Atleta', (a) => a.name], ...longCols], A.filter((a) => a.halves), 2);
-  } else {
-    SH.sortable(document.getElementById('marcas'), [
-      ['#', null], ['Atleta', (a) => a.name], ['5 km', (a) => a.best[0], mark(0), true], ['10 km', (a) => a.best[1], mark(1), true],
-      ['Meia (21 km)', (a) => a.best[2], mark(2), true], ['Maratona (42 km)', (a) => a.best[3], mark(3), true], ...longCols.slice(0, 2),
-    ], A.filter((a) => a.best.some((x) => x) || a.halves), 2);
+  // Números do clube
+  document.getElementById('ticker').innerHTML = [
+    ['km', 'km corridos em ' + year], ['runs', 'corridas'], ['ath', 'atletas correndo'], ['hrs', 'horas de corrida'],
+  ].map(([id, l]) => `<div class="tick"><div class="n" id="t_${id}">0</div><div class="l">${l}</div></div>`).join('');
+  countUp(document.getElementById('t_km'), totKm, 0, '<small>km</small>');
+  countUp(document.getElementById('t_runs'), runs.length, 0);
+  countUp(document.getElementById('t_ath'), A.length, 0);
+  countUp(document.getElementById('t_hrs'), totS / 3600, 0, '<small>h</small>');
+  const voltas = totKm / EARTH;
+  document.getElementById('earth').innerHTML = voltas >= 1
+    ? `🌍 Juntos, já demos <b>${voltas.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} voltas</b> ao redor da Terra em ${year}. Falta ${fmt.km(EARTH - (totKm % EARTH))} km para a próxima.<div class="track"><i id="trk"></i></div>`
+    : `🌍 Juntos, já corremos <b>${Math.round(voltas * 100)}% de uma volta</b> ao redor da Terra em ${year}. Faltam ${Math.round(EARTH - totKm).toLocaleString('pt-BR')} km.<div class="track"><i id="trk"></i></div>`;
+  requestAnimationFrame(() => setTimeout(() => { document.getElementById('trk').style.width = ((voltas % 1) * 100 || (voltas >= 1 ? 100 : 0)) + '%'; }, 60));
+  document.getElementById('heroTxt').textContent =
+    `O SH Runners é o grupo de corrida da AD Santa Helena. Em ${year}, ${A.length} atletas já somaram ${fmt.km(totKm)} km juntos. Aqui você acompanha quem está puxando a semana e a evolução de cada um.`;
+
+  // Semana em andamento e campeão da última semana fechada
+  const ci = weeks.length - 1, cw = weeks[ci];
+  const cur = A.filter((a) => a.wk[ci] > 0).sort((x, y) => y.wk[ci] - x.wk[ci]).slice(0, 5);
+  document.getElementById('curTitle').textContent = fmt.date(cw.mon).slice(0, 5) + ' a ' + fmt.date(cw.sun).slice(0, 5) + ' · top 5 até agora';
+  podium(document.getElementById('curWeek'), cur.map((a) => ({ name: a.name, txt: fmt.km(a.wk[ci]) + ' km', v: a.wk[ci] })), (r) => r.v, cur[0] ? cur[0].wk[ci] : 0);
+  const li = weeks.map((w) => w.closed).lastIndexOf(true);
+  if (li >= 0) {
+    const ord = A.filter((a) => a.wk[li] > 0).sort((x, y) => y.wk[li] - x.wk[li]);
+    const w = ord[0], second = ord[1];
+    document.getElementById('champ').innerHTML = w ? `<div class="lb">Campeão da semana passada</div>
+      <div class="who">${esc(w.name)}</div><div class="num">${fmt.km(w.wk[li])} km</div>
+      <div class="det">${fmt.date(weeks[li].mon).slice(0, 5)} a ${fmt.date(weeks[li].sun).slice(0, 5)}` +
+      (second ? ` · ${fmt.km(w.wk[li] - second.wk[li])} km à frente de ${esc(second.name)}` : '') +
+      ` · ${w.firsts}ª vez em 1º no ano</div>` +
+      `<ul class="rest">${ord.slice(1, 5).map((a, i) => `<li><span><b>${i + 2}º</b>${esc(a.name)}</span><span>${fmt.km(a.wk[li])} km</span></li>`).join('')}</ul>` : '<div class="lb">Semana passada</div><div class="who">Sem corridas</div>';
   }
 
-  drawChart(p);
-}
-
-function drawChart(p) {
-  if (!window.Chart) return;
-  const { A, weeks } = SH.stats(D, p);
-  const n = document.getElementById('filtro').value;
-  const list = [...A].sort((x, y) => y.km - x.km).slice(0, n === 'all' ? A.length : +n);
-  const pal = ['#E8590C', '#1F7A5C', '#2F6FD6', '#B8860B', '#B0389B', '#4E8A1E', '#C92A2A', '#0B7C99', '#6741D9', '#8C5A2B'];
-  if (chart) chart.destroy();
-  chart = new Chart(document.getElementById('grafico'), {
-    type: 'line',
-    data: { labels: weeks.map((w) => w.label), datasets: list.map((a, i) => {
-      let s = 0; return { label: a.name, data: a.wk.map((v) => (s += v, Math.round(s * 10) / 10)),
-        borderColor: pal[i % pal.length], backgroundColor: pal[i % pal.length], pointRadius: 0, borderWidth: 2, tension: .25 }; }) },
-    options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
-      plugins: { legend: { labels: { color: '#3D4552', boxWidth: 12 } },
-        tooltip: { callbacks: { title: (c) => weeks[c[0].dataIndex].title, label: (c) => c.dataset.label + ': ' + fmt.km(c.parsed.y) + ' km' } } },
-      scales: { x: { ticks: { color: '#5E6775', maxTicksLimit: 12 }, grid: { color: '#E3E6EB' } },
-        y: { ticks: { color: '#5E6775' }, grid: { color: '#E3E6EB' }, title: { display: true, text: 'km acumulados', color: '#5E6775' } } } },
+  // Gráfico do clube
+  const club = weeks.map((w, i) => A.reduce((s, a) => s + a.wk[i], 0));
+  const bestI = club.slice(0, li + 1).reduce((b, v, i, arr) => (v > arr[b] ? i : b), 0);
+  document.getElementById('chartTxt').innerHTML = `Melhor semana do clube: <b>${weeks[bestI].label}</b> (${fmt.date(weeks[bestI].mon).slice(0, 5)}), com <b>${fmt.km(club[bestI])} km</b>. A barra cinza é a semana em andamento.`;
+  new Chart(document.getElementById('clubChart'), {
+    type: 'bar',
+    data: { labels: weeks.map((w) => w.label), datasets: [{ data: club.map((v) => Math.round(v * 10) / 10),
+      backgroundColor: weeks.map((w, i) => (!w.closed ? '#C9CED6' : i === bestI ? '#E8590C' : '#F5A576')), borderRadius: 4 }] },
+    options: { maintainAspectRatio: false, plugins: { legend: { display: false },
+      tooltip: { callbacks: { title: (c) => weeks[c[0].dataIndex].title, label: (c) => fmt.km(c.raw) + ' km' } } },
+      scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 13, color: '#5E6775' } },
+        y: { grid: { color: '#E6E9EE' }, ticks: { color: '#5E6775', callback: (v) => v + ' km' } } } },
   });
-}
 
-SH.nav('index.html');
-SH.load().then((d) => {
-  D = d;
-  document.getElementById('status').textContent = SH.status(d);
-  let p = SH.periodSelect(document.getElementById('periodo'), d, (np) => { p = np; render(p); });
-  document.getElementById('filtro').onchange = () => drawChart(p);
-  render(p);
-}).catch((e) => { document.getElementById('status').textContent = 'Não foi possível carregar os dados agora.'; console.error(e); });
+  // Recordes
+  document.getElementById('recTitle').textContent = 'Recordes de ' + year;
+  const by = (f) => [...A].sort((x, y) => f(y) - f(x))[0];
+  const long = runs.reduce((b, r) => (r.km > b.km ? r : b), runs[0]);
+  let bw = { v: 0 };
+  A.forEach((a) => a.wk.forEach((v, i) => { if (v > bw.v) bw = { v, a, i }; }));
+  const mk = by((a) => a.km), mr = by((a) => a.n), mf = by((a) => a.firsts);
+  // Pace médio do ano, só corridas (até 12:00/km) e quem tem pelo menos 20 delas
+  const pc = A.map((a) => { const rr = a.runs.filter((r) => r[2] / r[1] <= 720); const k = rr.reduce((s, r) => s + r[1], 0);
+    return { name: a.name, n: rr.length, p: k ? rr.reduce((s, r) => s + r[2], 0) / k : 0 }; }).filter((x) => x.n >= 20).sort((x, y) => x.p - y.p)[0];
+  const halves = runs.filter((r) => r.km >= 21).length;
+  document.getElementById('records').innerHTML = [
+    ['🛣️', 'Maior corrida', fmt.km(long.km) + ' km', long.name, fmt.date(long.d)],
+    ['🔥', 'Maior semana', fmt.km(bw.v) + ' km', bw.a.name, weeks[bw.i].label + ' · ' + fmt.date(weeks[bw.i].mon).slice(0, 5)],
+    ['👑', 'Mais km no ano', fmt.km(mk.km) + ' km', mk.name, mk.n + ' corridas'],
+    ['🏅', 'Mais vezes 1º', mf.firsts + 'x', mf.name, 'semanas vencidas'],
+    ['⚡', 'Pace médio mais rápido', fmt.pace(pc.p) + '/km', pc.name, 'média do ano, ' + pc.n + ' corridas'],
+    ['🎯', 'Corridas de 21 km+', halves, 'Clube inteiro', 'meias maratonas ou mais · ' + mr.name + ' fez mais corridas: ' + mr.n],
+  ].map(([i, l, v, w, t]) => `<div class="rec"><div class="ico">${i}</div><div class="t">${l}</div><div class="v">${v}</div><div class="w">${esc(w)}</div><div class="t">${t}</div></div>`).join('');
+
+  // Últimas corridas
+  const last = [...runs].sort((x, y) => (y.d < x.d ? -1 : y.d > x.d ? 1 : y.km - x.km)).slice(0, 8);
+  document.getElementById('feed').innerHTML = last.map((r) => `<li><span class="av" style="background:${color(r.name)}">${initials(r.name)}</span>
+    <div class="tx"><b>${link(r.name)}</b><span>${ago(r.d)} · pace ${fmt.pace(r.s / r.km)}/km</span></div>
+    <div class="k">${fmt.km(r.km)} km<small>${fmt.t(r.s)}</small></div></li>`).join('');
+
+  // Sequências de semanas ativas (até a última semana fechada)
+  const streak = A.map((a) => { let n = 0; for (let i = li; i >= 0 && a.wk[i] > 0; i--) n++; return { name: a.name, v: n, txt: n + ' sem.' }; })
+    .filter((s) => s.v > 0).sort((x, y) => y.v - x.v).slice(0, 5);
+  podium(document.getElementById('streaks'), streak, (r) => r.v, streak[0] ? streak[0].v : 0);
+})();
 </script>
 </body>
 </html>
