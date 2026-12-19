@@ -65,3 +65,4 @@ td a:hover{color:var(--acc)}
 .topbar a{display:inline-flex;align-items:center;gap:10px;color:var(--txt);text-decoration:none;font-weight:600;font-size:14px}
 .topbar img{height:34px;width:auto;display:block}
 footer .credit{flex-basis:100%;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
+footer .credit a{color:inherit}

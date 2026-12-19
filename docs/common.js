@@ -143,7 +143,7 @@ const SH = (() => {
     if (!f || f.querySelector(".credit")) return;
     const c = document.createElement("div");
     c.className = "credit";
-    c.textContent = "Site feito por Andre Munhos";
+    c.innerHTML = 'Site feito por Andre Munhos com o Claude, da Anthropic · contato: <a href="mailto:andre.munhos.souza@gmail.com">andre.munhos.souza@gmail.com</a>';
     f.appendChild(c);
   }
 
