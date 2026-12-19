@@ -143,7 +143,16 @@ const SH = (() => {
     if (!f || f.querySelector(".credit")) return;
     const c = document.createElement("div");
     c.className = "credit";
-    c.innerHTML = 'Site feito por Andre Munhos com o Claude, da Anthropic · contato: <a href="mailto:andre.munhos.souza@gmail.com">andre.munhos.souza@gmail.com</a>';
+    c.innerHTML = 'Site feito por Andre Munhos com o Claude, da Anthropic · <button type="button" class="fale">Fale conosco</button>';
+    // O e-mail é montado só no clique, para não ficar no código da página para robôs de spam
+    c.querySelector(".fale").addEventListener("click", (ev) => {
+      const e = ["andre.munhos.souza", "gmail.com"].join("@");
+      const a = document.createElement("a");
+      a.href = "mailto:" + e + "?subject=" + encodeURIComponent("Painel SH Runners");
+      a.textContent = e;
+      ev.currentTarget.replaceWith(a);
+      location.href = a.href;
+    });
     f.appendChild(c);
   }
 
