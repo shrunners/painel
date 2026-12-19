@@ -160,7 +160,7 @@ const SH = (() => {
     topbar();
     hero();
     credit();
-    const links = [["index.html", "Início"], ["painel.html", "Painel"], ["atleta.html", "Atleta"], ["semanas.html", "Km por semana"], ["registros.html", "Registros"], ["conectar.html", "Participar"]];
+    const links = [["index.html", "Início"], ["ranking.html", "Painel"], ["atleta.html", "Atleta"], ["semanas.html", "Km por semana"], ["registros.html", "Registros"], ["conectar.html", "Participar"]];
     // No modo de dados extraídos não existe login com Strava: some o "Participar"
     const ls = window.DATA_URL ? links.filter(([h]) => h !== "conectar.html") : links;
     document.querySelectorAll('a[href="conectar.html"].btn').forEach((b) => { if (window.DATA_URL) b.hidden = true; });
