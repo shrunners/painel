@@ -8,7 +8,7 @@ crons = ["*/15 * * * *"]
 
 [vars]
 STRAVA_CLIENT_ID = "COLOQUE_AQUI_O_CLIENT_ID"
-PAGES_URL = "https://SEU-USUARIO.github.io/sh-runners-painel"
+PAGES_URL = "https://shrunners.github.io"
 START_YEAR = "2026"
 
 # Crie com: npx wrangler kv namespace create DB  (e cole o id abaixo)

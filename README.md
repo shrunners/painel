@@ -47,7 +47,7 @@ A lista de corridas não traz as marcas. Para cada corrida de 5 km ou mais, o Wo
 ### 2. Subir o repositório no GitHub
 1. Crie um repositório chamado `sh-runners-painel` e envie estes arquivos.
 2. Vá em **Settings → Pages** e escolha **Deploy from a branch**, branch `main`, pasta `/docs`.
-3. A página fica em `https://SEU-USUARIO.github.io/sh-runners-painel`. Até o Worker estar configurado, ela mostra dados de exemplo, com nomes fictícios.
+3. A página fica em `https://shrunners.github.io` (repositório `shrunners/shrunners.github.io`). Até o Worker estar configurado, ela mostra dados de exemplo, com nomes fictícios.
 
 ### 3. Publicar o Worker (Cloudflare, plano gratuito)
 Você precisa do Node.js instalado.
@@ -68,7 +68,7 @@ No `wrangler.toml`, preencha `STRAVA_CLIENT_ID`, `PAGES_URL` (o link do passo 2,
 4. O Worker roda a cada 15 minutos: relê a lista de cada atleta a cada 6 horas e vai buscando as marcas. Para forçar uma atualização, abra `https://SEU-WORKER/admin/sync?key=SUA_ADMIN_KEY`.
 
 ### 5. Divulgar no clube
-Mande o link `https://SEU-USUARIO.github.io/sh-runners-painel/conectar.html`. Cada pessoa clica em "Conectar com Strava" e autoriza. É isso.
+Mande o link `https://shrunners.github.io/conectar.html`. Cada pessoa clica em "Conectar com Strava" e autoriza. É isso.
 
 ## Antes de divulgar
 - **Regras do Strava:** a política da API proíbe mostrar os dados de um atleta para outras pessoas, mesmo com consentimento. Este painel mostra só totais, para quem aceitou explicitamente, mas o ideal é confirmar com o Strava (developers@strava.com) ao pedir o aumento de limite. Se o Strava não aprovar, o risco é ter o acesso do app revogado.
